@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>无人机危险环境水上交通工具巡检记录系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    boxShadow: {
+                        neon: "0 0 24px rgba(56, 189, 248, 0.35)",
+                    },
+                },
+            },
+        };
+    </script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,0.2),transparent_28%),radial-gradient(circle_at_80%_0%,rgba(59,130,246,0.22),transparent_30%),radial-gradient(circle_at_50%_80%,rgba(14,165,233,0.18),transparent_35%)]"></div>
+
+    <main class="mx-auto max-w-7xl p-6 md:p-10">
+        <header class="mb-8 rounded-2xl border border-cyan-400/30 bg-slate-900/70 p-6 shadow-neon backdrop-blur">
+            <h1 class="text-2xl font-bold tracking-wide md:text-3xl">无人机危险环境水上交通工具巡检记录系统</h1>
+            <p class="mt-2 text-slate-300">支持巡检数据新增、查询、修改、删除，全流程本地化运行。</p>
+        </header>
+
+        <section class="grid gap-6 lg:grid-cols-[360px_1fr]">
+            <div class="rounded-2xl border border-cyan-400/25 bg-slate-900/70 p-5 shadow-neon backdrop-blur">
+                <h2 id="formTitle" class="mb-4 text-lg font-semibold">新增巡检记录</h2>
+                <form id="inspectionForm" class="space-y-4">
+                    <input type="hidden" id="recordId" />
+
+                    <div>
+                        <label class="mb-1 block text-sm text-slate-300">巡检日期</label>
+                        <input id="inspectionDate" type="date" required class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30" />
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-sm text-slate-300">水上交通工具名称</label>
+                        <input id="vesselName" type="text" placeholder="例如：巡逻艇A-07" required class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30" />
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-sm text-slate-300">危险等级</label>
+                        <select id="dangerLevel" required class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30">
+                            <option value="高">高</option>
+                            <option value="中">中</option>
+                            <option value="低">低</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-sm text-slate-300">无人机编号</label>
+                        <input id="droneCode" type="text" placeholder="例如：UAV-2026-018" required class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30" />
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-sm text-slate-300">巡检结果描述</label>
+                        <textarea id="resultDescription" rows="4" placeholder="请输入巡检结果..." required class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30"></textarea>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button id="submitBtn" type="submit" class="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-900 transition hover:bg-cyan-400">保存记录</button>
+                        <button id="cancelEditBtn" type="button" class="hidden rounded-lg border border-slate-600 px-4 py-2 font-semibold text-slate-200 transition hover:border-slate-400">取消编辑</button>
+                    </div>
+                </form>
+                <p id="message" class="mt-4 min-h-6 text-sm text-cyan-300"></p>
+            </div>
+
+            <div class="rounded-2xl border border-cyan-400/25 bg-slate-900/70 p-5 shadow-neon backdrop-blur">
+                <div class="mb-4 flex items-center justify-between">
+                    <h2 class="text-lg font-semibold">巡检记录列表</h2>
+                    <button id="refreshBtn" class="rounded-lg border border-cyan-500/70 px-3 py-1.5 text-sm text-cyan-200 hover:bg-cyan-500/15">刷新数据</button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-slate-800/80 text-left text-slate-300">
+                            <tr>
+                                <th class="px-3 py-2">ID</th>
+                                <th class="px-3 py-2">巡检日期</th>
+                                <th class="px-3 py-2">水上交通工具</th>
+                                <th class="px-3 py-2">危险等级</th>
+                                <th class="px-3 py-2">无人机编号</th>
+                                <th class="px-3 py-2">巡检结果描述</th>
+                                <th class="px-3 py-2">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const API_BASE = "/api/inspections";
+        const form = document.getElementById("inspectionForm");
+        const formTitle = document.getElementById("formTitle");
+        const recordIdInput = document.getElementById("recordId");
+        const messageEl = document.getElementById("message");
+        const tableBody = document.getElementById("tableBody");
+        const cancelEditBtn = document.getElementById("cancelEditBtn");
+
+        const fields = {
+            inspection_date: document.getElementById("inspectionDate"),
+            vessel_name: document.getElementById("vesselName"),
+            danger_level: document.getElementById("dangerLevel"),
+            drone_code: document.getElementById("droneCode"),
+            result_description: document.getElementById("resultDescription"),
+        };
+
+        function setMessage(text, isError = false) {
+            messageEl.textContent = text;
+            messageEl.className = `mt-4 min-h-6 text-sm ${isError ? "text-rose-300" : "text-cyan-300"}`;
+        }
+
+        function dangerClass(level) {
+            if (level === "高") return "bg-rose-500/20 text-rose-200 border-rose-400/60";
+            if (level === "中") return "bg-amber-500/20 text-amber-200 border-amber-400/60";
+            return "bg-emerald-500/20 text-emerald-200 border-emerald-400/60";
+        }
+
+        function clearForm() {
+            recordIdInput.value = "";
+            form.reset();
+            fields.inspection_date.value = new Date().toISOString().split("T")[0];
+            formTitle.textContent = "新增巡检记录";
+            cancelEditBtn.classList.add("hidden");
+        }
+
+        function fillForm(record) {
+            recordIdInput.value = record.id;
+            fields.inspection_date.value = record.inspection_date;
+            fields.vessel_name.value = record.vessel_name;
+            fields.danger_level.value = record.danger_level;
+            fields.drone_code.value = record.drone_code;
+            fields.result_description.value = record.result_description;
+            formTitle.textContent = `编辑巡检记录 #${record.id}`;
+            cancelEditBtn.classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function getPayload() {
+            return {
+                inspection_date: fields.inspection_date.value,
+                vessel_name: fields.vessel_name.value.trim(),
+                danger_level: fields.danger_level.value,
+                drone_code: fields.drone_code.value.trim(),
+                result_description: fields.result_description.value.trim(),
+            };
+        }
+
+        async function loadInspections() {
+            try {
+                const response = await fetch(API_BASE);
+                if (!response.ok) throw new Error("获取记录失败");
+                const data = await response.json();
+                renderTable(data);
+            } catch (error) {
+                setMessage(error.message || "网络异常，请稍后重试", true);
+            }
+        }
+
+        function renderTable(records) {
+            if (!records.length) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="px-3 py-6 text-center text-slate-400">暂无巡检记录，先在左侧新增一条吧。</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tableBody.innerHTML = records.map((item) => `
+                <tr class="hover:bg-slate-800/40">
+                    <td class="px-3 py-2 font-mono text-cyan-300">${item.id}</td>
+                    <td class="px-3 py-2">${item.inspection_date}</td>
+                    <td class="px-3 py-2">${escapeHtml(item.vessel_name)}</td>
+                    <td class="px-3 py-2">
+                        <span class="rounded-md border px-2 py-0.5 text-xs ${dangerClass(item.danger_level)}">${item.danger_level}</span>
+                    </td>
+                    <td class="px-3 py-2">${escapeHtml(item.drone_code)}</td>
+                    <td class="px-3 py-2">${escapeHtml(item.result_description)}</td>
+                    <td class="px-3 py-2">
+                        <div class="flex gap-2">
+                            <button data-action="edit" data-id="${item.id}" class="rounded-md bg-cyan-500/20 px-2 py-1 text-cyan-200 hover:bg-cyan-500/30">编辑</button>
+                            <button data-action="delete" data-id="${item.id}" class="rounded-md bg-rose-500/20 px-2 py-1 text-rose-200 hover:bg-rose-500/30">删除</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function escapeHtml(value) {
+            return value
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#39;");
+        }
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const payload = getPayload();
+            if (!payload.inspection_date || !payload.vessel_name || !payload.drone_code || !payload.result_description) {
+                setMessage("请完整填写所有字段。", true);
+                return;
+            }
+
+            const recordId = recordIdInput.value;
+            const method = recordId ? "PUT" : "POST";
+            const endpoint = recordId ? `${API_BASE}/${recordId}` : API_BASE;
+
+            try {
+                const response = await fetch(endpoint, {
+                    method,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
+                if (!response.ok) {
+                    const detail = await response.json().catch(() => ({}));
+                    throw new Error(detail.detail || "保存失败");
+                }
+
+                clearForm();
+                await loadInspections();
+                setMessage(recordId ? "记录更新成功。" : "新记录创建成功。");
+            } catch (error) {
+                setMessage(error.message || "保存失败，请稍后重试", true);
+            }
+        });
+
+        tableBody.addEventListener("click", async (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            const action = target.dataset.action;
+            const id = target.dataset.id;
+            if (!action || !id) return;
+
+            if (action === "edit") {
+                try {
+                    const response = await fetch(`${API_BASE}/${id}`);
+                    if (!response.ok) throw new Error("读取记录失败");
+                    const record = await response.json();
+                    fillForm(record);
+                    setMessage(`已载入记录 #${id}，可修改后保存。`);
+                } catch (error) {
+                    setMessage(error.message || "读取记录失败", true);
+                }
+                return;
+            }
+
+            if (action === "delete") {
+                const ok = window.confirm(`确认删除巡检记录 #${id} 吗？`);
+                if (!ok) return;
+                try {
+                    const response = await fetch(`${API_BASE}/${id}`, { method: "DELETE" });
+                    if (!response.ok) {
+                        const detail = await response.json().catch(() => ({}));
+                        throw new Error(detail.detail || "删除失败");
+                    }
+                    if (recordIdInput.value === id) clearForm();
+                    await loadInspections();
+                    setMessage(`记录 #${id} 已删除。`);
+                } catch (error) {
+                    setMessage(error.message || "删除失败", true);
+                }
+            }
+        });
+
+        cancelEditBtn.addEventListener("click", () => {
+            clearForm();
+            setMessage("已退出编辑状态。");
+        });
+
+        document.getElementById("refreshBtn").addEventListener("click", async () => {
+            await loadInspections();
+            setMessage("数据已刷新。");
+        });
+
+        clearForm();
+        loadInspections();
+    </script>
+</body>
+</html>
